@@ -280,6 +280,30 @@ table.pf tr.me td{background:var(--surface)}
 table.pf tr.me td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 
 /* calendario consigliato */
+#calPresent{gap:8px}
+#calPresent label{border:1.5px solid var(--line); border-radius:999px; padding:4px 14px 4px 4px; min-height:42px; background:var(--surface); font-weight:600; gap:8px; position:relative}
+#calPresent label input{position:absolute; opacity:0; width:100%; height:100%; left:0; top:0; margin:0; cursor:pointer}
+#calPresent label i{width:32px; height:32px; border-radius:50%; background:var(--bg); display:grid; place-items:center; font-style:normal; font-size:14px; color:var(--ink2)}
+#calPresent label:has(input:checked){border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink)}
+#calPresent label:has(input:checked) i{background:var(--accent); color:var(--on-accent)}
+#calPresent label:has(input:focus-visible){outline:2px solid var(--accent); outline-offset:2px}
+.sclab{font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2); margin:0 0 8px; display:flex; justify-content:space-between}
+.sclab b{color:var(--ink2)} .sclab b.ok{color:#1f8a4c}
+.scl{display:flex; flex-direction:column; gap:12px}
+.sc-card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px}
+.sc-card.sc-first{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); padding:14px}
+.sc-head{display:flex; justify-content:space-between; align-items:center; gap:8px}
+.sc-head b{font-size:16px} .sc-n{display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--bg); color:var(--ink2); font-weight:700; font-size:13px; margin-right:8px}
+.sc-first .sc-n{background:var(--accent); color:var(--on-accent)}
+.sc-badge{font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); white-space:nowrap}
+.sc-badge.s{background:#fff1da; color:#8a5200}
+.sc-match{display:grid; grid-template-columns:1fr 22px 1fr; gap:6px; align-items:stretch; margin:10px 0 6px}
+.sc-team{background:var(--bg); border-radius:10px; padding:9px 6px; font-weight:700; text-align:center; font-size:15px}
+.sc-team small{display:block; font-weight:500; color:var(--ink2); font-size:12px; margin-top:3px}
+.sc-vs{align-self:center; text-align:center; color:var(--ink2); font-size:11px; font-weight:700}
+.sc-meta{font-size:12px; color:var(--ink2); display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.sc-card .btn{width:100%; margin-top:10px}
+.sc-rk{margin:0; font-size:14px}
 table.cal{min-width:0}
 .calopt{display:flex; flex-direction:column; gap:8px; margin-bottom:8px} .calopt .seg{flex-wrap:wrap; align-self:flex-start}
 .news ul{margin:6px 0 8px; padding-left:18px} .news a{font-weight:600; color:var(--accent-ink)}
@@ -456,14 +480,18 @@ table.cal tr.best td{background:var(--surface)}
   <section class="blk" data-screen="calendario" aria-labelledby="h-cal">
     <div>
       <h2 id="h-cal">Prossime partite consigliate</h2>
-      <p class="sub">Spunta i 4 giocatori presenti, scegli come costruire le partite e ti propongo gli accoppiamenti.</p>
+      <p class="sub">Tocca i 4 giocatori presenti, scegli come costruire le partite e ti propongo la scaletta.</p>
     </div>
     <div class="panel2">
-      <div class="calopt" id="calMode"></div>
+      <p class="sclab"><span>Chi c'è oggi</span><b id="calCount"></b></p>
       <div class="chk" id="calPresent" role="group" aria-label="Giocatori presenti"></div>
       <p class="status" id="calMsg" aria-live="polite"></p>
     </div>
-    <div id="calOut"></div>
+    <div class="panel2">
+      <p class="sclab"><span>Come scegliere</span></p>
+      <div class="calopt" id="calMode"></div>
+    </div>
+    <div id="calOut" class="scl"></div>
   </section>
 
   <section class="blk" data-screen="aggiungi" aria-labelledby="h-add">
@@ -834,98 +862,114 @@ table.cal tr.best td{background:var(--surface)}
   function renderCal(){
     if(!AALL || !editOn) return;
     const players = AALL.players.slice().sort((x, y) => x.name.localeCompare(y.name, 'it'));
-    $('#calPresent').innerHTML = players.map(p => `<label><input type="checkbox" value="${esc(p.key)}"${present.includes(p.key) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('');
+    $('#calPresent').innerHTML = players.map(p => `<label><input type="checkbox" value="${esc(p.key)}"${present.includes(p.key) ? ' checked' : ''}><i>${esc(p.name.charAt(0).toUpperCase())}</i>${esc(p.name)}</label>`).join('');
     renderCalOut();
   }
   const MODE_KEY = 'padel-calmodo', SRC_KEY = 'padel-calclassifica';
   let calMode = 'partite', calSrc = 'globale';
   try { const m = localStorage.getItem(MODE_KEY); if(['partite', 'classifica', 'entrambe'].includes(m)) calMode = m; const c = localStorage.getItem(SRC_KEY); if(c === 'anno' || c === 'globale') calSrc = c; } catch(_){}
   const saveCal = () => { try { localStorage.setItem(MODE_KEY, calMode); localStorage.setItem(SRC_KEY, calSrc); } catch(_){} };
+  let calMore = false, calPlan = [];
   function renderCalOut(){
-    const msg = $('#calMsg'), out = $('#calOut'), mb = $('#calMode');
-    const modes = [['partite', 'In base alle partite giocate'], ['classifica', 'In base alla classifica'], ['entrambe', 'Entrambe']];
+    const msg = $('#calMsg'), out = $('#calOut'), mb = $('#calMode'), cc = $('#calCount');
+    const modes = [['partite', 'Partite'], ['classifica', 'Classifica'], ['entrambe', 'Entrambe']];
     mb.innerHTML = '<div class="seg" role="group" aria-label="Come costruire le partite">' + modes.map(o => `<button type="button" data-calmode="${o[0]}" aria-pressed="${calMode === o[0]}">${o[1]}</button>`).join('') + '</div>' +
       (calMode !== 'partite' ? '<div class="seg" role="group" aria-label="Classifica di riferimento">' +
         [['globale', 'Classifica globale'], ['anno', 'Anno in corso (' + calYear + ')']].map(o => `<button type="button" data-calsrc="${o[0]}" aria-pressed="${calSrc === o[0]}">${o[1]}</button>`).join('') + '</div>' : '');
     const present = presentNow();
+    cc.textContent = present.length + ' / 4' + (present.length === 4 ? ' ✓' : ''); cc.className = present.length === 4 ? 'ok' : '';
+    calPlan = [];
     if(AALL.players.length < 4){ msg.textContent = 'Servono almeno 4 giocatori con partite registrate.'; out.innerHTML = ''; return; }
     if(present.length !== 4){
-      msg.textContent = present.length < 4 ? `Presenti: ${present.length} su 4. Spunta ${4 - present.length === 1 ? 'ancora 1 giocatore' : 'ancora ' + (4 - present.length) + ' giocatori'}.` : `Hai spuntato ${present.length} giocatori: ne servono esattamente 4.`;
+      msg.textContent = present.length < 4 ? `Presenti: ${present.length} su 4. Tocca ${4 - present.length === 1 ? 'ancora 1 giocatore' : 'ancora ' + (4 - present.length) + ' giocatori'}.` : `Hai selezionato ${present.length} giocatori: ne servono esattamente 4.`;
       msg.className = 'status'; out.innerHTML = ''; return;
     }
     msg.textContent = '';
-    const pc = new Map();
-    const add = (ks, f) => { const k = pairKey(ks), o = pc.get(k) || {tre:0, singolo:0}; o[f]++; pc.set(k, o); };
-    ACAL.log.forEach(e => { add(e.a.keys, e.fmt); add(e.b.keys, e.fmt); });
-    const cnt = (pr, f) => (pc.get(pairKey(pr)) || {tre:0, singolo:0})[f];
     const nm = k => AALL.players.find(p => p.key === k).name;
-    const pname = pr => esc(nm(pr[0]) + ' e ' + nm(pr[1]));
     const [a, b, c, d] = present;
     const pairings = [[[a, b], [c, d]], [[a, c], [b, d]], [[a, d], [b, c]]];
-    const times = n => n === 0 ? 'mai insieme in questo formato' : 'già insieme ' + plural(n, 'volta', 'volte');
-    // --- in base alle partite: per ogni formato ogni coppia di compagni deve arrivare almeno al numero più alto già raggiunto
-    const plan = f => {
-      const T = Math.max(...pairings.flatMap(pg => pg.map(pr => cnt(pr, f))));
-      let rows = pairings.map((pg, i) => { const x = cnt(pg[0], f), y = cnt(pg[1], f); return {pg, i, f, x, y, need:Math.max(0, T - Math.min(x, y))}; });
-      const giro = rows.every(r => r.need === 0);
-      if(giro) rows.forEach(r => { r.need = 1; });
-      rows = rows.filter(r => r.need > 0).sort((p, q) => q.need - p.need || (p.x + p.y) - (q.x + q.y) || p.i - q.i);
-      return {goal:giro ? T + 1 : T, giro, rows};
+    const P6 = [[a, b], [a, c], [a, d], [b, c], [b, d], [c, d]].map(pairKey);
+    // conteggi dell'anno in corso, per formato: volte insieme, volte contro, sfide identiche
+    const CN = {tre:{}, singolo:{}}, OP = {tre:{}, singolo:{}}, SF = {tre:{}, singolo:{}};
+    const sig = pg => pg.map(pairKey).sort().join('/');
+    const bump = (A, B, f, u) => {
+      [A, B].forEach(t => { const k = pairKey(t); CN[f][k] = (CN[f][k] || 0) + u; });
+      A.forEach(x => B.forEach(y => { const k = pairKey([x, y]); OP[f][k] = (OP[f][k] || 0) + u; }));
+      const g = sig([A, B]); SF[f][g] = (SF[f][g] || 0) + u;
     };
-    const P3 = plan('tre'), PS = plan('singolo');
-    const gameRows = P3.rows.concat(PS.rows);                       // al meglio dei 3 sempre prima
-    const part = (P, nome) => P.giro
-      ? `${nome}: siete già in pari, propongo un nuovo giro (ogni coppia arriva a ${P.goal}).`
-      : `${nome}: ogni coppia di compagni deve arrivare ad almeno ${P.goal} ${P.goal === 1 ? 'partita' : 'partite'} insieme.`;
-    // --- in base alla classifica
+    ACAL.log.forEach(e => bump(e.a.keys, e.b.keys, e.fmt, 1));
+    const spread = (M, f) => { const v = P6.map(k => M[f][k] || 0); return Math.max(...v) - Math.min(...v); };
+    // classifica dei 4 presenti
     const src = calSrc === 'anno' ? ACAL : AALL;
     const stat = k => src.players.find(p => p.key === k) || {key:k, name:nm(k), pg:0, v:0, s:0, gw:0, gl:0, pt:0};
     const rk = present.map(stat).sort(cmpRank).map(p => p.key);
     const rkPairs = [[[rk[0], rk[3]], [rk[1], rk[2]]], [[rk[0], rk[2]], [rk[1], rk[3]]], [[rk[0], rk[1]], [rk[2], rk[3]]]];
     const optOf = pg => rkPairs.findIndex(op => op.every(x => pg.some(y => pairKey(y) === pairKey(x))));
     const rankIn = k => rk.indexOf(k) + 1;
-    const rkTxt = rk.map((k, i) => `${i + 1}° ${esc(nm(k))}`).join(' · ');
-    const fmtCell = f => `<div>${FMT_LABEL[f]}</div>`;
-    const pairCell = (pr, f, withRank) => `${pname(pr)}<small>${withRank ? pr.map(k => rankIn(k) + '°').sort().join(' + ') + ' · ' : ''}${times(cnt(pr, f))}</small>`;
-    const table = rows => `<div class="tw"><table class="cal"><thead><tr><th>Opz.</th><th>Coppia A</th><th>Coppia B</th><th>Formato</th></tr></thead><tbody>` +
-      rows.map((o, n) => `<tr${n === 0 ? ' class="best"' : ''}><td class="opt">${n + 1}</td><td>${pairCell(o.pg[0], o.f, o.rank)}</td><td>${pairCell(o.pg[1], o.f, o.rank)}</td><td class="calfm">${fmtCell(o.f)}</td></tr>`).join('') + `</tbody></table></div>`;
-    let html;
-    if(calMode === 'partite'){
-      html = `<p style="margin:0"><b>${part(P3, 'Al meglio dei 3')}</b><br><b>${part(PS, 'Set singolo')}</b></p>` + table(gameRows) +
-        `<p class="sub">Sotto ogni coppia: quante volte hanno già giocato insieme in quel formato. In alto le sfide al meglio dei 3, poi i set singoli: dopo la prima partita deciderete voi, in base al tempo, se passare ai set singoli. Se le due coppie di una sfida hanno giocato un numero diverso di volte, la differenza non si recupera con quella sfida: si arriva almeno al numero più alto. Conta le partite del ${calYear}, senza filtri.</p>`;
-    } else if(calMode === 'classifica'){
-      const rows = rkPairs.map((pg, i) => ({pg, f:'tre', rank:true, i}));
-      html = `<p style="margin:0"><b>Classifica ${calSrc === 'anno' ? 'del ' + calYear : 'globale'}:</b> ${rkTxt}</p>` + table(rows) +
-        `<p class="sub">Opzione 1: 1° + 4° contro 2° + 3° (la più equilibrata, consigliata). Opzione 2: 1° + 3° contro 2° + 4°. Opzione 3: 1° + 2° contro 3° + 4°. Scegli tu sul momento. Il formato proposto è sempre prima il meglio dei 3; sotto ogni coppia vedi quante volte ha già giocato insieme in quel formato (${calYear}).</p>`;
-    } else {
-      // entrambe: somma della posizione per partite e della posizione per classifica; a parità vince l'ordine per partite
-      const order = [];
-      gameRows.forEach(r => { if(!order.includes(r.i)) order.push(r.i); });
-      const sc = order.map((i, gpos) => {
-        const o = optOf(pairings[i]);
-        return {i, gpos, o, score:gpos + o};
-      }).sort((p, q) => p.score - q.score || p.gpos - q.gpos);
-      const rows = [];
-      sc.forEach(x => gameRows.filter(r => r.i === x.i).forEach(r => rows.push({pg:r.pg, f:r.f, rank:true})));
-      html = `<p style="margin:0"><b>${part(P3, 'Al meglio dei 3')}</b><br><b>${part(PS, 'Set singolo')}</b></p>` +
-        `<p style="margin:6px 0 0"><b>Classifica ${calSrc === 'anno' ? 'del ' + calYear : 'globale'}:</b> ${rkTxt}</p>` + table(rows) +
-        `<p class="sub">Le sfide sono ordinate unendo i due criteri: quanto serve recuperare nelle partite giocate e quanto l'accoppiamento è equilibrato in classifica (1° + 4° contro 2° + 3° è il migliore). A parità vale l'ordine per partite giocate. Conta le partite del ${calYear}, senza filtri.</p>`;
+    // scaletta: a ogni passo il formato e l'accoppiamento che livellano di più volte insieme, volte contro e sfide già giocate
+    const N = 12, plan = [];
+    for(let i = 0; i < N; i++){
+      const sT = spread(CN, 'tre') + spread(OP, 'tre'), sS = spread(CN, 'singolo') + spread(OP, 'singolo');
+      const f = i === 0 ? 'tre' : (sS > sT ? 'singolo' : 'tre');
+      const cand = pairings.map((pg, idx) => {
+        const before = {x:CN[f][pairKey(pg[0])] || 0, y:CN[f][pairKey(pg[1])] || 0, s:SF[f][sig(pg)] || 0};
+        const any = (SF.tre[sig(pg)] || 0) + (SF.singolo[sig(pg)] || 0);
+        bump(pg[0], pg[1], f, 1);
+        const cost = (spread(CN, f) + spread(OP, f)) * 10 + (CN[f][pairKey(pg[0])] + CN[f][pairKey(pg[1])]) * 3 + before.s * 2;
+        bump(pg[0], pg[1], f, -1);
+        return {pg, idx, before, any, cost, opt:optOf(pg)};
+      });
+      let pick;
+      if(calMode === 'partite') pick = cand.slice().sort((p, q) => p.cost - q.cost || p.idx - q.idx)[0];
+      else if(calMode === 'classifica') pick = cand.slice().sort((p, q) => p.any - q.any || p.opt - q.opt)[0];
+      else { const byCost = cand.slice().sort((p, q) => p.cost - q.cost || p.idx - q.idx); byCost.forEach((x, pos) => { x.pos = pos; x.score = pos + x.opt; }); pick = byCost.slice().sort((p, q) => p.score - q.score || p.pos - q.pos)[0]; }
+      bump(pick.pg[0], pick.pg[1], f, 1);
+      plan.push({pg:pick.pg, f, before:pick.before, opt:pick.opt});
     }
-    out.innerHTML = html;
+    calPlan = plan;
+    const tm = n => n ? `insieme ${n}×` : 'mai insieme';
+    const tname = pr => pr.map(k => esc(nm(k))).join(' e ');
+    const card = (x, i) => {
+      const optTxt = calMode === 'partite' ? '' : `<span>Opzione ${x.opt + 1}: ${x.opt === 0 ? '1°+4° vs 2°+3°' : x.opt === 1 ? '1°+3° vs 2°+4°' : '1°+2° vs 3°+4°'}</span>`;
+      return `<article class="sc-card${i === 0 ? ' sc-first' : ''}"><div class="sc-head"><span><span class="sc-n">${i + 1}</span><b>${i === 0 ? 'Prossima partita' : 'Partita ' + (i + 1)}</b></span><span class="sc-badge${x.f === 'singolo' ? ' s' : ''}">${FMT_LABEL[x.f]}</span></div>` +
+        `<div class="sc-match"><div class="sc-team">${tname(x.pg[0])}<small>${tm(x.before.x)}</small></div><div class="sc-vs">VS</div><div class="sc-team">${tname(x.pg[1])}<small>${tm(x.before.y)}</small></div></div>` +
+        `<div class="sc-meta"><span>Sfida già giocata ${x.before.s}× in questo formato</span>${optTxt}</div>` +
+        (editOn ? `<button type="button" class="btn${i === 0 ? '' : ' ghost'}" data-reg="${i}">Registra il risultato</button>` : '') + `</article>`;
+    };
+    const shown = calMore ? plan : plan.slice(0, 3);
+    out.innerHTML = (calMode === 'partite' ? '' : `<p class="sc-rk"><b>Classifica ${calSrc === 'anno' ? 'del ' + calYear : 'globale'}:</b> ${rk.map((k, i) => `${i + 1}° ${esc(nm(k))}`).join(' · ')}</p>`) +
+      shown.map(card).join('') +
+      `<button type="button" class="btn ghost" data-calmore="1">${calMore ? 'Mostra solo le prossime 3' : 'Mostra altre partite'}</button>` +
+      `<p class="sub" style="margin:0">Conta le partite del ${calYear}, senza filtri. Le volte «insieme» e le sfide tengono conto anche delle partite precedenti della scaletta, come se fossero già giocate.</p>`;
   }
+  function prefillAdd(x){
+    if(editing) endEdit();
+    $('#f-date').value = todayStr(); setAddFmt(x.f);
+    const nm = k => AALL.players.find(p => p.key === k).name;
+    [['#f-a1', x.pg[0][0]], ['#f-a2', x.pg[0][1]], ['#f-b1', x.pg[1][0]], ['#f-b2', x.pg[1][1]]].forEach(([id, k]) => { $(id).value = nm(k); });
+    setRows().forEach(r => r.querySelectorAll('input').forEach(v => { v.value = ''; }));
+    saveStatus(''); updatePreview();
+    location.hash = '#aggiungi';
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('#calOut button');
+    if(!t) return;
+    if(t.dataset.calmore){ calMore = !calMore; renderCalOut(); return; }
+    if(t.dataset.reg !== undefined && editOn && calPlan[Number(t.dataset.reg)]) prefillAdd(calPlan[Number(t.dataset.reg)]);
+  });
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('#calMode button');
     if(!t) return;
     if(t.dataset.calmode) calMode = t.dataset.calmode;
     if(t.dataset.calsrc) calSrc = t.dataset.calsrc;
-    saveCal(); if(AALL) renderCalOut();
+    calMore = false; saveCal(); if(AALL) renderCalOut();
   });
   document.addEventListener('change', e => {
     const t = e.target;
     if(!t.closest || !t.closest('#calPresent')) return;
     present = [...document.querySelectorAll('#calPresent input:checked')].map(i => i.value);
     try { localStorage.setItem(PRES_KEY, JSON.stringify(present)); } catch(_){}
-    renderCalOut();
+    calMore = false; renderCalOut();
   });
 
   // ===== Novità dall'ultima volta (banner nell'app, senza permessi) =====
