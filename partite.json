@@ -6,6 +6,7 @@
     {"data": "2026-11-11", "formato": "meglio-di-3", "a": ["Aniello", "Tommaso"], "b": ["Manuel", "Yuri"], "set": [[6, 4], [6, 3]]},
     {"data": "2026-11-11", "formato": "meglio-di-3", "a": ["Aniello", "Manuel"], "b": ["Tommaso", "Yuri"], "set": [[1, 6], [1, 6]]},
     {"data": "2026-11-18", "formato": "meglio-di-3", "a": ["Manuel", "Jesus"], "b": ["Aniello", "Yuri"], "set": [[6, 7], [6, 4], [6, 7]]},
-    {"data": "2026-12-01", "formato": "meglio-di-3", "a": ["Aniello", "Manuel"], "b": ["Jesus", "Yuri"], "set": [[1, 6], [2, 6]]}
+    {"data": "2026-12-01", "formato": "meglio-di-3", "a": ["Aniello", "Manuel"], "b": ["Jesus", "Yuri"], "set": [[1, 6], [2, 6]]},
+    {"data": "2026-12-01", "formato": "meglio-di-3", "a": ["Aniello", "Yuri"], "b": ["Manuel", "Jesus"], "set": [[4, 6], [6, 0], [6, 1]]}
   ]
 }
